@@ -47,6 +47,24 @@ test('status, review, verdict and decision lines are checked', () => {
   assert.equal(good.decisions[0].question, 'May I publish?');
 });
 
+test('"Verdict: changes" cannot be "done"', () => {
+  const changes = (status) => report({ status }).replace('Verdict: none', 'Verdict: changes');
+  assert.match(problems(changes('done')), /cannot be "done" with "Verdict: changes"/);
+  assert.deepEqual(parseSitrep(changes('partial')).problems, []);
+});
+
+test('the items of a brief make "## Acceptance" required, one line each', () => {
+  const withLines = (...lines) => report().replace('## Decisions', `## Acceptance\n${lines.join('\n')}\n\n## Decisions`);
+  const check = (text) => parseSitrep(text, { items: 2 }).problems.join('\n');
+  const need = /needs one line each, A1 to A2/;
+  assert.match(check(report()), need);
+  assert.match(check(withLines('- A1 met — seen')), need);
+  assert.match(check(withLines('- A1 met — seen', '- A1 met — again')), need);
+  assert.match(check(withLines('- A1 met — seen', '- A3 met — seen')), need);
+  assert.equal(check(withLines('- A1 met — seen', '- A2 met — seen')), '');
+  assert.deepEqual(parseSitrep(report()).problems, []);
+});
+
 test('a missed acceptance item cannot be "done"', () => {
   const withItem = (line, status) =>
     report({ status }).replace('## Decisions', `## Acceptance\n${line}\n\n## Decisions`);

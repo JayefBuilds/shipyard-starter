@@ -22,7 +22,8 @@ export function sections(text) {
 
 export const isNone = (lines) => lines.every((l) => /^(- )?None\.?$/i.test(l.trim()));
 
-export function parseSitrep(text) {
+/** `items` is the number of acceptance items in the brief of the ship (0: none asked). */
+export function parseSitrep(text, { items = 0 } = {}) {
   const list = sections(text);
   const get = (name) => list.find((s) => s.name === name)?.lines ?? [];
   const problems = [];
@@ -55,6 +56,10 @@ export function parseSitrep(text) {
     problems.push('Evidence needs one line "Verdict: approve", "Verdict: changes" or "Verdict: none".');
   }
 
+  if (status === 'done' && verdicts.includes('Verdict: changes')) {
+    problems.push('Status cannot be "done" with "Verdict: changes": pass a re-review, or use "partial".');
+  }
+
   for (const placeholder of PLACEHOLDERS) {
     if (text.includes(placeholder)) problems.push(`Replace the template text "${placeholder}".`);
   }
@@ -76,6 +81,14 @@ export function parseSitrep(text) {
       } else if (m[1] !== 'met' && status === 'done') {
         problems.push(`Status cannot be "done" with an item that is "${m[1]}": use "partial".`);
       }
+    }
+  }
+
+  if (items > 0) {
+    const ids = get('Acceptance').map((l) => /^- (A\d+) /.exec(l)?.[1]).filter(Boolean);
+    const wanted = Array.from({ length: items }, (_, i) => `A${i + 1}`);
+    if (ids.length !== items || wanted.some((id) => !ids.includes(id))) {
+      problems.push(`The brief has ${items} acceptance item(s): "## Acceptance" needs one line each, A1 to A${items}.`);
     }
   }
 

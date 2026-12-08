@@ -2,8 +2,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { backend } from '../backend/index.mjs';
-import { parseSitrep } from '../sitrep.mjs';
-import { getShip, shipDir, ships, sitrepPath } from '../state.mjs';
+import { checkShipSitrep, getShip, shipDir, ships, sitrepPath } from '../state.mjs';
 import { Usage, refuse } from '../util.mjs';
 
 /** The names of the live terminals of one ship. */
@@ -55,7 +54,7 @@ export function status([name]) {
   const file = sitrepPath(name);
   if (!existsSync(file)) console.log(`sitrep:   not written yet (${file})`);
   else {
-    const result = parseSitrep(readFileSync(file, 'utf8'));
+    const result = checkShipSitrep(name);
     console.log(`sitrep:   ${result.status ?? 'no status'}, ${result.problems.length} problem(s) (${file})`);
   }
   if (ship.state !== 'docked' && ship.refusal) {

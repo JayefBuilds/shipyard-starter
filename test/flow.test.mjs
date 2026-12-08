@@ -103,6 +103,29 @@ test('the dock gate, crew, land and the register', { skip }, (t) => {
   assert.match(s.ok('launch', 'app', '--brief', brief, '--agent', 'idle'), /Launched app-2/);
 });
 
+test('check --ship and dock require the acceptance lines of the brief', { skip }, (t) => {
+  const s = sandbox(t);
+  s.idleState();
+  const brief = s.file('brief.md', '# Work\n\n## Done when\n- One\n- Two\n');
+  s.ok('add', s.repo('proj'), '--name', 'app');
+  s.ok('launch', 'app', '--brief', brief, '--agent', 'idle');
+  const sitrep = join(s.state, 'ships', 'app-1', 'sitrep.md');
+
+  writeFileSync(sitrep, report());
+  assert.match(s.ok('sitrep', 'check', '--file', sitrep), /valid/);
+  for (const args of [['sitrep', 'check', '--ship', 'app-1'], ['dock', 'app-1']]) {
+    const r = s.cli(...args);
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /A1 to A2/);
+  }
+  assert.match(s.ok('status', 'app-1'), /1 problem/);
+
+  writeFileSync(sitrep, report().replace('## Decisions',
+    '## Acceptance\n- A1 met — seen\n- A2 met — seen\n\n## Decisions'));
+  s.ok('sitrep', 'check', '--ship', 'app-1');
+  s.ok('dock', 'app-1');
+});
+
 test('work in a second crew worktree blocks the dock', { skip }, (t) => {
   const s = sandbox(t);
   s.idleState();

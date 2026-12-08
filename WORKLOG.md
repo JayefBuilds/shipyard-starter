@@ -7,6 +7,12 @@
 - Try one real captain with each of `claude`, `codex` and `gemini`.
 - Choose a licence before publishing.
 
+## Review correction
+
+- SitRep gate: `done` with `Verdict: changes` is refused.
+- SitRep gate: a brief with a "Done when" list now requires `## Acceptance`, A1 to An.
+- `doctor` no longer reads files of a foreign state folder.
+
 ## v1
 
 - CLI: install, doctor, islands, launch, crew, terminals, wait, SitRep, dock, land, register, ledger.

@@ -45,6 +45,16 @@ test('a foreign state folder: every conflict is named, nothing changes', (t) => 
   assert.deepEqual(readdirSync(s.state), ['notes.txt']);
 });
 
+test('doctor reports a foreign state folder and does not read its files', (t) => {
+  const s = sandbox(t);
+  mkdirSync(s.state);
+  writeFileSync(join(s.state, 'install.json'), 'not ours');
+  const r = s.cli('doctor');
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /did not make/);
+  assert.doesNotMatch(r.out, /Failed:/);
+});
+
 test('usage errors exit 2 and every command has help', async (t) => {
   const s = sandbox(t);
   const { COMMANDS } = await import('../src/cli.mjs');

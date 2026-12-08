@@ -5,6 +5,7 @@ import {
 } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { briefItems, parseSitrep } from './sitrep.mjs';
 import { CLI, REPO, expandHome, now, refuse } from './util.mjs';
 
 export const PRODUCT = 'shipyard-starter';
@@ -21,6 +22,16 @@ export const stateDir = () =>
 export const inState = (...parts) => join(stateDir(), ...parts);
 export const shipDir = (ship) => inState('ships', ship);
 export const sitrepPath = (ship) => join(shipDir(ship), 'sitrep.md');
+
+/** Check the SitRep of a ship against the contract and the items of its brief. */
+export function checkShipSitrep(ship) {
+  const brief = join(shipDir(ship), 'brief.md');
+  const found = existsSync(brief);
+  const items = found ? briefItems(readFileSync(brief, 'utf8')).length : 0;
+  const result = parseSitrep(readFileSync(sitrepPath(ship), 'utf8'), { items });
+  if (!found) result.problems.push(`The brief copy ${brief} is missing, so acceptance cannot be checked.`);
+  return result;
+}
 
 function readJson(file, fallback) {
   if (!existsSync(file)) return fallback;

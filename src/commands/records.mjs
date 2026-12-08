@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseSitrep, template } from '../sitrep.mjs';
 import {
-  getShip, ledger, openDecisions, recordDecision, shipDir, sitrepPath,
+  checkShipSitrep, getShip, ledger, openDecisions, recordDecision, shipDir, sitrepPath,
 } from '../state.mjs';
 import { Usage, expandHome, refuse } from '../util.mjs';
 
@@ -20,7 +20,9 @@ export function sitrep([action], values) {
   if (values.ship) getShip(values.ship);
   const file = values.ship ? sitrepPath(values.ship) : resolve(expandHome(values.file));
   if (!existsSync(file)) refuse(`There is no SitRep at ${file}.`);
-  const { status, problems } = parseSitrep(readFileSync(file, 'utf8'));
+  const { status, problems } = values.ship
+    ? checkShipSitrep(values.ship)
+    : parseSitrep(readFileSync(file, 'utf8'));
   for (const problem of problems) console.log(`- ${problem}`);
   console.log(problems.length ? `SitRep has ${problems.length} problem(s).` : `SitRep is valid (${status}).`);
   return problems.length ? 1 : 0;

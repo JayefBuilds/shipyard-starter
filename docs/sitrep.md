@@ -13,7 +13,7 @@ Use `## ` headings in this order. Write `- None.` when a section has nothing.
 | `Not done` | What is not finished. |
 | `Blocked by` | What stops the work. |
 | `Evidence` | Commands and observed results, plus the two lines below. |
-| `Acceptance` | Optional. One line for each "Done when" item of the brief. |
+| `Acceptance` | One line for each "Done when" item of the brief. Optional if the brief has no list. |
 | `Decisions` | Only items for the human. |
 | `Choices` | Optional. Choices you made yourself. They do not go to the register. |
 | `Next` | The next steps. |
@@ -26,6 +26,11 @@ Use `## ` headings in this order. Write `- None.` when a section has nothing.
   `- <taste|irreversible|authority>: <question> — Recommendation: <text>`.
 - Each Acceptance line is `- A<n> met — …`, `- A<n> not met — …` or
   `- A<n> changed: <decision> — …`. With `not met` or `changed`, Status cannot be `done`.
+
+- With `Verdict: changes`, Status cannot be `done`. Pass a re-review, or use `partial`.
+- `check --ship` and `dock` read the brief of the ship. If it has a list under `## Done when`
+  (or `## Acceptance`), `## Acceptance` must have one line for each item, `A1` to `A<n>`.
+  `check --file` has no brief, so it does not require the section.
 
 The dash in these lines is the long dash `—`.
 

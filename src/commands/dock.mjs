@@ -1,9 +1,11 @@
 // The dock gate, and the fast-forward helper for landing.
-import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { existsSync, realpathSync, writeFileSync } from 'node:fs';
 import { backend } from '../backend/index.mjs';
 import { branchExists, commonDir, currentBranch, git, gitOut, isClean, isSaved } from '../git.mjs';
-import { isNone, parseSitrep } from '../sitrep.mjs';
-import { decisionRows, getShip, record, recordDecision, sitrepPath, stateDir } from '../state.mjs';
+import { isNone } from '../sitrep.mjs';
+import {
+  checkShipSitrep, decisionRows, getShip, record, recordDecision, sitrepPath, stateDir,
+} from '../state.mjs';
 import { refuse } from '../util.mjs';
 import { savedScreen } from './terminals.mjs';
 
@@ -26,7 +28,7 @@ export function dockCheck(ship) {
   let sitrep = null;
   if (!existsSync(file)) reasons.push(`There is no SitRep at ${file}.`);
   else {
-    sitrep = parseSitrep(readFileSync(file, 'utf8'));
+    sitrep = checkShipSitrep(ship.ship);
     reasons.push(...sitrep.problems);
     if (sitrep.status === 'blocked') reasons.push('Status is "blocked". A blocked ship waits for the human.');
     if (sitrep.status === 'partial' && !isNone(sitrep.notDone) && sitrep.decisions.length === 0 && isNone(sitrep.next)) {

@@ -130,7 +130,7 @@ export function doctor() {
   const mine = findOnPath('shipyard');
   const first = mine[0];
   const ours = first && real(first) === realpathSync(CLI);
-  const binDirs = recordedLinks().map((l) => dirname(l));
+  const binDirs = (stateProblem ? [] : recordedLinks()).map((l) => dirname(l));
   const wanted = binDirs.length ? binDirs : [defaultBin()];
   line(wanted.some(onPath), wanted.some(onPath)
     ? 'bin folder is on PATH'
