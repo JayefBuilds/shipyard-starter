@@ -225,4 +225,4 @@ curl -fsSL https://releases.herdr.dev/core/install.sh | sh
 
 ## Licence
 
-Licence: MIT. See [LICENSE](LICENSE).
+Licence: MIT. See [LICENSE](LICENSE). Made by JayefBuilds: [youtube.com/@jayefbuilds](https://www.youtube.com/@jayefbuilds).

@@ -74,6 +74,28 @@ test('personal terms: tree, file names, removed content and commit messages', (t
   assert.match(scan('--history', '--terms', terms).out, /ref or tag: personal-term/);
 });
 
+test('an allowed word passes only as a whole word; the term alone and in paths still hits', (t) => {
+  const { s, commit, scan } = setup(t);
+  const brand = `${TERM}Builds`;
+  const terms = s.file('allow.txt', `${TERM}\n!${brand.toLowerCase()}\n`);
+  commit('ok.md', `(c) ${brand}, ${brand.toUpperCase()} and github.com/${brand}/x\n`, `Credit ${brand}`);
+  const ok = scan('--tree', '--history', '--terms', terms);
+  assert.equal(ok.code, 0, ok.out);
+  assert.match(ok.out, /1 personal terms, 1 allowed/);
+  const bad = {
+    'path.md': `/x/${TERM}/y`,
+    'bare.md': `the ${TERM} plan`,
+    'tilde.md': `~/${TERM}`,
+    'longer.md': `${brand}x`,
+  };
+  for (const [name, line] of Object.entries(bad)) {
+    commit(name, `${line}\n`);
+    assert.match(scan('--tree', '--terms', terms).out, new RegExp(`${name.replace('.', '\\.')}:1: personal-term #1`));
+  }
+  commit('home.md', `${['', 'Users', brand].join('/')}\n`);
+  assert.match(scan('--tree', '--terms', terms).out, /home\.md:1: home-path/);
+});
+
 test('history: other branches count, and identity must be noreply', (t) => {
   const { s, repo, commit, scan } = setup(t);
   s.git(repo, 'checkout', '-q', '-b', 'side');

@@ -32,8 +32,20 @@ const RULES = [
   ['private-key', /-----BEGIN [A-Z ]*PRIVATE KEY-----/g],
 ];
 
-/** Every [rule, start, end] hit in one line. */
-export function findHits(line, path, terms) {
+/** Where each allowed word stands in the line as a whole word, without regard to case. */
+function allowedSpans(line, allow) {
+  const spans = [];
+  for (const word of allow) {
+    const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    for (const m of line.matchAll(new RegExp(`(?<![A-Za-z0-9_])${escaped}(?![A-Za-z0-9_])`, 'gi'))) {
+      spans.push([m.index, m.index + m[0].length]);
+    }
+  }
+  return spans;
+}
+
+/** Every [rule, start, end] hit in one line. An allowed word hides only personal-term hits inside it. */
+export function findHits(line, path, terms, allow = []) {
   const hits = [];
   for (const [rule, pattern, test] of RULES) {
     for (const m of line.matchAll(pattern)) {
@@ -41,8 +53,10 @@ export function findHits(line, path, terms) {
     }
   }
   const lower = line.toLowerCase();
+  const spans = allowedSpans(line, allow);
   terms.forEach((term, i) => {
     for (let at = lower.indexOf(term); at >= 0; at = lower.indexOf(term, at + 1)) {
+      if (spans.some(([start, end]) => start <= at && at + term.length <= end)) continue;
       hits.push([`personal-term #${i + 1}`, at, at + term.length]);
     }
   });
@@ -50,19 +64,19 @@ export function findHits(line, path, terms) {
 }
 
 /** Replace every hit with ***, so no output repeats what it found. */
-function mask(text, path, terms) {
+function mask(text, path, terms, allow) {
   const chars = text.split('');
-  for (const [, start, end] of findHits(text, path, terms)) chars.fill('\0', start, end);
+  for (const [, start, end] of findHits(text, path, terms, allow)) chars.fill('\0', start, end);
   return chars.join('').replace(/\0+/g, '***');
 }
 
-function report(found, where, line, path, terms) {
-  const hits = findHits(line, path, terms);
+function report(found, where, line, path, terms, allow) {
+  const hits = findHits(line, path, terms, allow);
   if (hits.length === 0) return;
-  const masked = mask(line, path, terms);
+  const masked = mask(line, path, terms, allow);
   for (const [rule] of hits) {
     const from = Math.max(0, masked.indexOf('***') - 20);
-    found.add(`${mask(where, path, terms)}: ${rule}: ${masked.slice(from, from + 60).trim()}`);
+    found.add(`${mask(where, path, terms, allow)}: ${rule}: ${masked.slice(from, from + 60).trim()}`);
   }
 }
 
@@ -77,10 +91,10 @@ function git(dir, ...args) {
   return r.stdout;
 }
 
-export function scanTree(root, terms) {
+export function scanTree(root, terms, allow = []) {
   const found = new Set();
   for (const path of git(root, 'ls-files', '-z').split('\0').filter(Boolean)) {
-    report(found, `file name ${path}`, path, path, terms);
+    report(found, `file name ${path}`, path, path, terms, allow);
     const full = join(root, path);
     let content;
     try {
@@ -93,12 +107,12 @@ export function scanTree(root, terms) {
       throw error;
     }
     if (content.includes('\0')) continue;
-    content.split('\n').forEach((line, i) => report(found, `${path}:${i + 1}`, line, path, terms));
+    content.split('\n').forEach((line, i) => report(found, `${path}:${i + 1}`, line, path, terms, allow));
   }
   return [...found];
 }
 
-export function scanHistory(root, terms) {
+export function scanHistory(root, terms, allow = []) {
   const found = new Set();
   const out = git(root, 'log', '--all', '-p', '-m', '--no-ext-diff', '--no-textconv', '--no-color',
     '--format=%x00%H%x00%an%x00%ae%x00%cn%x00%ce%x00%B%x00');
@@ -109,24 +123,24 @@ export function scanHistory(root, terms) {
     const commit = `commit ${sha.slice(0, 10)}`;
     if (!IDENTITY.test(authorEmail)) found.add(`${commit}: identity: author e-mail is not a GitHub noreply address`);
     if (!IDENTITY.test(committerEmail)) found.add(`${commit}: identity: committer e-mail is not a GitHub noreply address`);
-    for (const line of message.split('\n')) report(found, `${commit} message`, line, '', terms);
+    for (const line of message.split('\n')) report(found, `${commit} message`, line, '', terms, allow);
     let path = '';
     let inHunk = false;
     for (const line of diff.split('\n')) {
       if (line.startsWith('diff --git ')) {
         inHunk = false;
         path = / b\/(.*)$/.exec(line)?.[1] ?? '';
-        report(found, `${commit} file name`, path, path, terms);
+        report(found, `${commit} file name`, path, path, terms, allow);
       } else if (line.startsWith('@@')) inHunk = true;
       else if (inHunk && line.startsWith('+')) {
-        report(found, `${commit} ${path}`, line.slice(1), path, terms);
+        report(found, `${commit} ${path}`, line.slice(1), path, terms, allow);
       }
     }
   }
   // Ref names and annotated tag messages are published too.
   for (const line of git(root, 'for-each-ref', '--format=%(refname) %(contents)').split('\n')) {
-    if (!/^refs\/(heads|remotes)\//.test(line)) report(found, 'ref or tag', line, '', terms);
-    else report(found, 'ref name', line.split(' ')[0], '', terms);
+    if (!/^refs\/(heads|remotes)\//.test(line)) report(found, 'ref or tag', line, '', terms, allow);
+    else report(found, 'ref name', line.split(' ')[0], '', terms, allow);
   }
   return [...found];
 }
@@ -136,9 +150,14 @@ function loadTerms(explicit) {
   const fallback = join(process.env.HOME || homedir(), '.config', 'shipyard-scan', 'terms.txt');
   const file = named || (existsSync(fallback) ? fallback : null);
   if (!file) return null;
-  return readFileSync(file, 'utf8').split('\n')
+  const lines = readFileSync(file, 'utf8').split('\n')
     .map((l) => l.trim().toLowerCase())
     .filter((l) => l && !l.startsWith('#'));
+  // A line "!word" allows that word: a term inside it, as a whole word, is not a hit.
+  return {
+    terms: lines.filter((l) => !l.startsWith('!')),
+    allow: lines.filter((l) => l.startsWith('!')).map((l) => l.slice(1).trim()).filter(Boolean),
+  };
 }
 
 function main(args) {
@@ -155,22 +174,25 @@ function main(args) {
     }
   }
   if (!tree && !history) tree = history = true;
-  let terms;
+  let words;
   try {
-    terms = loadTerms(termsFile);
+    words = loadTerms(termsFile);
   } catch (error) {
     console.error(`scan: cannot read the terms file (${error.code}).`);
     return 2;
   }
-  if (!terms) console.log('scan: no terms file found; only the generic rules ran.');
+  const terms = words?.terms;
+  const allow = words?.allow ?? [];
+  if (!words) console.log('scan: no terms file found; only the generic rules ran.');
   const root = git(process.cwd(), 'rev-parse', '--show-toplevel').trim();
   const hits = [
-    ...(tree ? scanTree(root, terms ?? []) : []),
-    ...(history ? scanHistory(root, terms ?? []) : []),
+    ...(tree ? scanTree(root, terms ?? [], allow) : []),
+    ...(history ? scanHistory(root, terms ?? [], allow) : []),
   ];
   for (const hit of hits) console.log(hit);
   const what = [tree && 'tree', history && 'history'].filter(Boolean).join(' and ');
-  console.log(`scan: ${hits.length} hit(s) in ${what}${terms ? ` (${terms.length} personal terms)` : ''}.`);
+  const counts = words ? ` (${terms.length} personal terms${allow.length ? `, ${allow.length} allowed` : ''})` : '';
+  console.log(`scan: ${hits.length} hit(s) in ${what}${counts}.`);
   return hits.length ? 1 : 0;
 }
 

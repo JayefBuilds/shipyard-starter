@@ -34,5 +34,10 @@ one per line. Lines that start with `#` are comments. The scan looks for each on
 regard to case. It takes the file from `--terms`, else `SHIPYARD_SCAN_TERMS`, else
 `~/.config/shipyard-scan/terms.txt`. The repository holds no such words, plain or hashed.
 
+A line that starts with `!` allows a word you are glad to publish, such as a brand that
+contains one of your terms. A term is not a hit when it is inside that word, and the word
+stands as a whole word (any case). The term alone, or in a path, still hits. The allowed
+word changes no generic rule: a home path that contains it still hits.
+
 A hit shows the place, the rule and a masked snippet. It never prints the word.
 In CI, put the file content in the secret `SCAN_TERMS`.

@@ -9,6 +9,13 @@
 - Run CI once on a hosted runner: the Linux `first-run` job has not run yet.
 - Run `scripts/first-run.sh --backend hc` in a container.
 
+## Licence holder and brand allowlist
+
+- `LICENSE` holder is now JayefBuilds, the public brand. README links the YouTube channel.
+- The scan reads `!word` lines in the terms file as allowed words. A personal term inside an
+  allowed whole word is not a hit. The term alone, in a path or in a longer word still hits.
+  Test: `an allowed word passes only as a whole word`.
+
 ## Licence
 
 - MIT licence added: `LICENSE` (2026, "The shipyard-starter authors"), README Licence line, `license` in `package.json`.
