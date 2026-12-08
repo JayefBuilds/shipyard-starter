@@ -27,12 +27,16 @@ export function tmuxBackend(exec = run) {
       }
       const vars = Object.entries(env).flatMap(([k, v]) => ['-e', literal(`${k}=${v}`)]);
       // One tmux call, so remain-on-exit is set before a short program can end.
-      must('new-session', tmux(
+      const create = () => tmux(
         'new-session', '-d', '-s', name, '-c', cwd, '-x', '200', '-y', '50', ...vars,
         // tmux replaces PATH with the caller's own, so env sets it again.
         'env', ...(env.PATH ? [literal(`PATH=${env.PATH}`)] : []), ...argv.map(literal),
         ';', 'set-option', '-w', '-t', target(name), 'remain-on-exit', 'on',
-      ));
+      );
+      let made = create();
+      // After the last session ends, the old server needs a moment to leave.
+      if (/server exited|lost server/.test(made.stderr)) made = create();
+      must('new-session', made);
     },
     send(name, text) {
       if (!alive(name)) refuse(`Terminal ${name} is not running.`);

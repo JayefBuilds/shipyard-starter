@@ -5,6 +5,7 @@
       "command": ["claude"],
       "leanArgs": ["--disallowedTools", "AskUserQuestion"],
       "modelFlag": "--model",
+      "sessionIdFlag": "--session-id",
       "autonomousArgs": ["--dangerously-skip-permissions"]
     },
     "codex": {

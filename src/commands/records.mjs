@@ -43,7 +43,7 @@ export function decide([id, ...words]) {
 }
 
 export function log([island]) {
-  const skip = new Set(['at', 'act', 'ship', 'island', 'islandPath', 'baseSha', 'worktree', 'cwd']);
+  const skip = new Set(['at', 'act', 'ship', 'island', 'islandPath', 'baseSha', 'worktree', 'cwd', 'sessionId']);
   const rows = ledger().filter((r) => !island || r.island === island);
   if (rows.length === 0) console.log('The ledger has no rows.');
   for (const row of rows) {

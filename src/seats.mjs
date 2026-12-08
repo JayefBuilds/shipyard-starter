@@ -38,13 +38,14 @@ export function pick(table, seat, { agent, avoid = new Set(), isInstalled = inst
   return other ? { ...other, independent: true } : { ...usable[0], independent: false };
 }
 
-export function agentArgv(choice, message, { autonomous = false } = {}) {
+export function agentArgv(choice, message, { autonomous = false, sessionId = null } = {}) {
   const { spec, model } = choice;
   return [
     ...spec.command.map(fill),
     ...(spec.leanArgs ?? []),
     ...(model && spec.modelFlag ? [spec.modelFlag, model] : []),
     ...(autonomous ? (spec.autonomousArgs ?? []) : []),
+    ...(sessionId && spec.sessionIdFlag ? [spec.sessionIdFlag, sessionId] : []),
     ...(spec.messageArgs ?? []),
     message,
   ];

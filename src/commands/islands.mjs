@@ -2,12 +2,14 @@ import { realpathSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
 import { branchExists, currentBranch, git, hasRef } from '../git.mjs';
 import { ensureState, loadIslands, saveIslands } from '../state.mjs';
-import { expandHome, refuse } from '../util.mjs';
+import { Usage, expandHome, refuse } from '../util.mjs';
+import { prepare } from './prepare.mjs';
 
 // Terminal names have at most 32 characters, so island names stay short.
 export const ISLAND_NAME = /^[a-z0-9][a-z0-9_-]{0,19}$/;
 
 export function add([path], values) {
+  if (!values.prepare && (values.build || values.test)) throw new Usage('--build and --test need --prepare.');
   const top = git(resolve(expandHome(path)), 'rev-parse', '--show-toplevel');
   if (top.code !== 0) refuse(`${path} is not a git repository with a working tree.`);
   const root = realpathSync(top.stdout.trim());
@@ -29,6 +31,7 @@ export function add([path], values) {
   islands[name] = { path: root, base };
   saveIslands(islands);
   console.log(`Added island "${name}": ${root} (base ${base})`);
+  return values.prepare ? prepare([name], values) : 0;
 }
 
 export function islands() {

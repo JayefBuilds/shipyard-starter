@@ -1,10 +1,14 @@
 // The dock gate, and the fast-forward helper for landing.
 import { existsSync, realpathSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { backend } from '../backend/index.mjs';
 import { branchExists, commonDir, currentBranch, git, gitOut, isClean, isSaved } from '../git.mjs';
+import { runLimited, timeLimit } from '../limited.mjs';
+import { notify } from '../notify.mjs';
 import { isNone } from '../sitrep.mjs';
 import {
-  checkShipSitrep, decisionRows, getShip, record, recordDecision, sitrepPath, stateDir,
+  checkShipSitrep, decisionRows, getShip, loadConfig, record, recordDecision, shipDir, sitrepPath,
+  stateDir,
 } from '../state.mjs';
 import { refuse } from '../util.mjs';
 import { savedScreen } from './terminals.mjs';
@@ -62,10 +66,23 @@ function register(ship, decisions) {
     next += 1;
     recordDecision({ type: 'open', id: `d${next}`, ship: ship.ship, island: ship.island, ...d });
     console.log(`Registered decision d${next} (${d.class}).`);
+    notify('decision', ship.ship, `${ship.ship} asks (d${next}, ${d.class}): ${d.question} Recommendation: ${d.recommendation}`);
   }
 }
 
-export function dock([name], values) {
+/** The test of a spec ship, run in its worktree. -> reasons to refuse */
+async function specCheck(ship) {
+  if (!ship.specTest) return [];
+  if (!existsSync(ship.worktree)) return [`The worktree ${ship.worktree} is gone, so the spec test cannot run.`];
+  console.log(`Running the spec test: ${ship.specTest}`);
+  const log = join(shipDir(ship.ship), 'spec-test.log');
+  const r = await runLimited(ship.specTest, { cwd: ship.worktree, seconds: timeLimit(loadConfig()), log });
+  if (r.ok) return [];
+  console.log(r.tail);
+  return [`The spec test failed (${r.why}): ${ship.specTest} (output: ${log})`];
+}
+
+export async function dock([name], values) {
   const ship = getShip(name);
   if (ship.state === 'docked') refuse(`${name} is already docked.`);
   // Dock may end its own terminal and remove its own folder.
@@ -74,6 +91,8 @@ export function dock([name], values) {
 
   const auto = Boolean(values.auto);
   const { sitrep, reasons } = dockCheck(ship);
+  // Run the project's test only when nothing else stands in the way.
+  if (reasons.length === 0) reasons.push(...await specCheck(ship));
   if (reasons.length) {
     record({ act: 'dock-refused', ship: name, island: ship.island, auto, status: sitrep?.status ?? null, reasons });
     // A blocked ship does not dock, but its questions must reach the human.
@@ -114,6 +133,7 @@ export function dock([name], values) {
 
   record({ act: 'dock', ship: name, island: ship.island, status: sitrep.status, auto });
   console.log(`Docked ${name} (${sitrep.status}).`);
+  notify('dock', name, `${name} is docked (${sitrep.status}). SitRep: ${sitrepPath(name)}`);
   // Last, because the captain runs this from inside its own terminal.
   ordered.filter((t) => rank(t) > 0).forEach(end);
 }

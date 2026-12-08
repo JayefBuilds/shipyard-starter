@@ -5,6 +5,9 @@ import { add, islands } from './commands/islands.mjs';
 import { crew, launch, models } from './commands/launch.mjs';
 import { kill, ls, read, send, status, wait } from './commands/terminals.mjs';
 import { dock, land } from './commands/dock.mjs';
+import { meter } from './commands/meter.mjs';
+import { patrol } from './commands/patrol.mjs';
+import { prepare } from './commands/prepare.mjs';
 import { decide, log, needs, sitrep } from './commands/records.mjs';
 
 const flag = { type: 'boolean' };
@@ -20,13 +23,17 @@ export const COMMANDS = {
     'shipyard uninstall', { 'bin-dir': value }, [0, 0]],
   doctor: [doctor, 'doctor', 'Check what this machine has, and say how to fix what is missing.',
     'shipyard doctor', {}, [0, 0]],
-  add: [add, 'add <path> [--name <island>] [--base <branch>]',
-    'Register a git project (an "island"). Writes nothing into the project.',
-    'shipyard add ~/code/my-app --name app', { name: value, base: value }, [1, 1]],
+  add: [add, 'add <path> [--name <island>] [--base <branch>] [--prepare [--build <cmd>] [--test <cmd>]]',
+    'Register a git project (an "island"). Writes nothing into its working tree. --prepare: see "prepare".',
+    'shipyard add ~/code/my-app --name app --prepare',
+    { name: value, base: value, prepare: flag, build: value, test: value }, [1, 1]],
+  prepare: [prepare, 'prepare <island> [--build <cmd>] [--test <cmd>]',
+    'Record the build and test commands and run them in a fresh worktree. Adds AGENTS.md on a branch if there is none.',
+    'shipyard prepare app --test "npm ci && npm test"', { build: value, test: value }, [1, 1]],
   islands: [islands, 'islands', 'List the registered projects.', 'shipyard islands', {}, [0, 0]],
-  launch: [launch, 'launch <island> --brief <file> [--agent <name>] [--officer <name>]',
-    'Start a ship: a worktree, a branch and a captain terminal that reads the brief.',
-    'shipyard launch app --brief brief.md', { brief: value, agent: value, officer: value }, [1, 1]],
+  launch: [launch, 'launch <island> (--brief <file> | --spec <file>) [--agent <name>] [--officer <name>]',
+    'Start a ship: a worktree, a branch and a captain terminal that reads the brief. --spec: the captain works alone and dock runs the "## Test" command.',
+    'shipyard launch app --brief brief.md', { brief: value, spec: value, agent: value, officer: value }, [1, 1]],
   crew: [crew, 'crew <ship> <id> --brief <file> [--seat builder|reviewer|integrator|scout] [--agent <name>] [--cwd <dir>] [--captain-built]',
     'Start a crew member in its own terminal. --captain-built says the captain wrote code too.',
     'shipyard crew app-1 rev --brief review.md --seat reviewer',
@@ -51,6 +58,11 @@ export const COMMANDS = {
     'shipyard dock app-1', { auto: flag }, [1, 1]],
   land: [land, 'land <ship>', 'Fast-forward the base branch of the project to the ship branch.',
     'shipyard land app-1', {}, [1, 1]],
+  patrol: [patrol, 'patrol [--max-age <hours>] [--dry-run]',
+    'Report ships that need attention, notify, and hand over full contexts. --dry-run only prints.',
+    'shipyard patrol --dry-run', { 'max-age': value, 'dry-run': flag }, [0, 0]],
+  meter: [meter, 'meter [<ship>]', 'Show tokens per ship and seat, and cost if you wrote prices.json.',
+    'shipyard meter app-1', {}, [0, 1]],
   needs: [needs, 'needs', 'List the decisions that wait for you.', 'shipyard needs', {}, [0, 0]],
   decide: [decide, 'decide <id> <answer>', 'Answer a decision and close it.',
     'shipyard decide d1 "Use the second option"', {}, [2, Infinity]],

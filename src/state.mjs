@@ -15,6 +15,10 @@ export const DEFAULT_CONFIG = {
   autonomous: false,
   budgetCommand: null,
   worktreeRoot: null,
+  notifyCommand: null,
+  contextLine: {},
+  patrol: { maxAgeHours: 24 },
+  commandTimeoutSeconds: 600,
 };
 
 export const stateDir = () =>
@@ -103,14 +107,31 @@ function appendLine(file, row) {
 export const ledger = () => readLines(inState('ships.jsonl'));
 export const record = (row) => appendLine(inState('ships.jsonl'), { at: now(), ...row });
 
+/**
+ * Each start of a terminal is a "session". A new start of the same name ends the one before.
+ * `starts` has the newest session of each terminal; `asked` has the handoffs that wait.
+ */
+function addSession(ship, row, terminal, seat, cwd) {
+  const before = ship.starts.get(terminal);
+  if (before) before.end = row.at;
+  const { at, agent, model = null, provider, sessionId = null } = row;
+  const session = { terminal, seat, cwd, at, end: null, agent, model, provider, sessionId };
+  ship.sessions.push(session);
+  ship.starts.set(terminal, session);
+  ship.asked.delete(terminal);
+}
+
 /** Ships as the ledger tells it, in launch order. */
 export function ships() {
   const map = new Map();
   for (const row of ledger()) {
     if (row.act === 'launch') {
-      map.set(row.ship, {
+      const ship = {
         ...row, state: 'launched', terminals: [`${row.ship}-cap`], crew: [], refusal: null,
-      });
+        sessions: [], starts: new Map(), asked: new Map(),
+      };
+      addSession(ship, row, `${row.ship}-cap`, 'captain', row.worktree);
+      map.set(row.ship, ship);
       continue;
     }
     const ship = map.get(row.ship);
@@ -119,9 +140,15 @@ export function ships() {
     if (row.act === 'crew') {
       ship.crew.push(row);
       if (!ship.terminals.includes(row.terminal)) ship.terminals.push(row.terminal);
+      addSession(ship, row, row.terminal, row.seat, row.cwd);
     }
+    if (row.act === 'handoff') addSession(ship, row, row.terminal, row.seat, row.cwd);
+    if (row.act === 'handoff-asked') ship.asked.set(row.terminal, row);
     if (row.act === 'dock-refused') ship.refusal = row;
-    if (row.act === 'dock') Object.assign(ship, { state: 'docked', status: row.status });
+    if (row.act === 'dock') {
+      Object.assign(ship, { state: 'docked', status: row.status });
+      for (const session of ship.starts.values()) session.end = row.at;
+    }
   }
   return map;
 }

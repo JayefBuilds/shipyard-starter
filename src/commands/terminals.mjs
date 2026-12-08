@@ -2,7 +2,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { backend } from '../backend/index.mjs';
-import { checkShipSitrep, getShip, shipDir, ships, sitrepPath } from '../state.mjs';
+import { readContext, short } from '../context.mjs';
+import { checkShipSitrep, getShip, loadConfig, shipDir, ships, sitrepPath } from '../state.mjs';
 import { Usage, refuse } from '../util.mjs';
 
 /** The names of the live terminals of one ship. */
@@ -39,6 +40,13 @@ export function ls(_, values) {
   }
 }
 
+function contextText(session, lines) {
+  const { tokens, note } = readContext(session);
+  if (tokens === null) return note;
+  const line = lines?.[session.agent];
+  return `context ${short(tokens)}${line ? ` / line ${short(line)}` : ''}`;
+}
+
 export function status([name]) {
   const ship = getShip(name);
   const live = liveTerminals(ship);
@@ -48,8 +56,10 @@ export function status([name]) {
   console.log(`branch:   ${ship.branch} (base ${ship.base})`);
   console.log(`worktree: ${ship.worktree}${existsSync(ship.worktree) ? '' : ' (removed)'}`);
   console.log(`backend:  ${ship.backend}`);
+  const { contextLine } = loadConfig();
   for (const terminal of ship.terminals) {
-    console.log(`terminal: ${terminal} ${live.includes(terminal) ? 'live' : 'ended'}`);
+    const context = contextText(ship.starts.get(terminal), contextLine);
+    console.log(`terminal: ${terminal} ${live.includes(terminal) ? 'live' : 'ended'}  ${context}`);
   }
   const file = sitrepPath(name);
   if (!existsSync(file)) console.log(`sitrep:   not written yet (${file})`);
