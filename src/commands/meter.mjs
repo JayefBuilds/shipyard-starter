@@ -10,11 +10,15 @@ const KINDS = ['input', 'cacheRead', 'cacheWrite', 'output'];
 function loadPrices() {
   const file = inState('prices.json');
   if (!existsSync(file)) return {};
+  let prices;
   try {
-    return JSON.parse(readFileSync(file, 'utf8'));
+    prices = JSON.parse(readFileSync(file, 'utf8'));
   } catch (error) {
     return refuse(`${file} is not valid JSON: ${error.message}`);
   }
+  if (prices && typeof prices === 'object' && !Array.isArray(prices)) return prices;
+  process.stderr.write(`warning: ${file} is not a JSON object of price rows, so no cost is set.\n`);
+  return {};
 }
 
 function costOf(prices, { agent, model }, usage) {

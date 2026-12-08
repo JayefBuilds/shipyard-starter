@@ -178,7 +178,8 @@ commands. Without `--build` or `--test` it guesses from the project files and sa
 once in a fresh worktree, so put an install step in the command if one is needed
 (`--test "npm ci && npm test"`). If the project has no `AGENTS.md`, it commits a short one from
 `templates/AGENTS.md` on the branch `shipyard/prepare` for you to merge. It never overwrites one and
-never writes into your working tree. The time limit is `"commandTimeoutSeconds": 600`.
+never writes into your working tree. A later run deletes that branch if it is merged into the base,
+and refuses if it is not. The time limit is `"commandTimeoutSeconds": 600`.
 A captain is told the recorded test command.
 
 ### Spec ship

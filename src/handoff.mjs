@@ -66,7 +66,10 @@ function replace({ ship, session, terminals, config, file }) {
   notify('patrol', ship.ship, done);
 }
 
-/** One step of the cycle for one live terminal. A failure is a warning, never a failed patrol. */
+/**
+ * One step of the cycle for one live terminal. -> true when the agent was replaced.
+ * A failure is a warning, never a failed patrol.
+ */
 export function handOff({ ship, session, terminals, config, busy, live }) {
   const { terminal } = session;
   const asked = ship.asked.get(terminal);
@@ -77,9 +80,13 @@ export function handOff({ ship, session, terminals, config, busy, live }) {
       // Under hc a captain's crew ends with the captain, so wait for the crew first.
       if (terminals.name === 'hc' && session.seat === 'captain' && live.length > 1) {
         console.log(`${terminal} will be replaced after its crew ends.`);
-      } else replace({ ship, session, terminals, config, file: asked.file });
+      } else {
+        replace({ ship, session, terminals, config, file: asked.file });
+        return true;
+      }
     }
   } catch (error) {
     process.stderr.write(`warning: handoff of ${terminal} failed: ${error.message}\n`);
   }
+  return false;
 }

@@ -1,9 +1,10 @@
 // The optional parts: notify, patrol, context handoff, meter, prepare and spec ships.
 // Fake transcripts and the idle and echo agents. No model runs.
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { readUsage } from '../src/context.mjs';
 import { notify } from '../src/notify.mjs';
 import { ROOT, hasTmux, report, sandbox } from './helpers.mjs';
 
@@ -207,8 +208,12 @@ test('handoff: ask once, then replace under the same name', { skip }, async (t) 
   assert.match(readFileSync(file.replace(/md$/, 'screen.txt'), 'utf8'), /got:Your context/);
   assert.match(s.ok('ls'), /live=app-1-cap/);
   assert.ok(s.notes().some((n) => n.includes('was replaced')));
-  // The new session has no transcript yet, so nothing more happens.
-  assert.match(s.ok('patrol'), /nothing found/);
+  // The key went with the replacement: a new crossing at the very next patrol is notified.
+  const told = () => s.notes().filter((n) => n.includes('  context  ')).length;
+  const before = told();
+  s.transcript(next.sessionId, [answer('m2', usage(500, 600, 100, 5))]);
+  assert.match(s.ok('patrol'), /Asked app-1-cap/);
+  assert.equal(told(), before + 1);
 });
 
 test('handoff: never type into a question, and the budget command can stop a replacement', { skip }, async (t) => {
@@ -260,6 +265,45 @@ test('meter: tokens per seat, and cost only from your price table', { skip }, (t
   assert.match(out, /scout {2}idle {2}no reading/);
   assert.match(out, /total .*incomplete: no reading for 1 session/);
   assert.equal(s.cli('meter', 'app-9').code, 1);
+  for (const odd of ['null', '[]', '7']) {
+    writeFileSync(s.state('prices.json'), odd);
+    const r = s.cli('meter', 'app-1');
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /captain .*cost not set/);
+    assert.equal(r.out.match(/warning:/g).length, 1);
+  }
+});
+
+test('patrol: a patrol.json with no list of keys is not an error', { skip }, (t) => {
+  const s = setup(t);
+  s.launch('idle');
+  for (const odd of ['{}', 'null', '{"notified": 5}', '{"notified": [7]}']) {
+    writeFileSync(s.state('patrol.json'), odd);
+    assert.match(s.ok('patrol', '--max-age', '0'), /app-1 {2}old/);
+  }
+});
+
+test('codex: a removed folder behind a symlink still fits its rollout file', (t) => {
+  const s = sandbox(t);
+  mkdirSync(join(s.dir, 'real'));
+  symlinkSync(join(s.dir, 'real'), join(s.dir, 'link'));
+  const sessions = join(s.dir, 'codex');
+  const at = new Date();
+  const day = join(sessions, ...at.toISOString().slice(0, 10).split('-'));
+  mkdirSync(day, { recursive: true });
+  const saved = process.env.SHIPYARD_CODEX_SESSIONS;
+  process.env.SHIPYARD_CODEX_SESSIONS = sessions;
+  t.after(() => {
+    if (saved === undefined) delete process.env.SHIPYARD_CODEX_SESSIONS;
+    else process.env.SHIPYARD_CODEX_SESSIONS = saved;
+  });
+  // Neither spelling of the folder exists any more, as after a dock.
+  for (const [written, recorded] of [['real', 'link'], ['link', 'real'], ['link', 'link']]) {
+    const meta = { type: 'session_meta', payload: { cwd: join(s.dir, written, 'gone', 'tree'), timestamp: at.toISOString() } };
+    writeFileSync(join(day, 'rollout-a.jsonl'), jsonl([meta, counts(5, 9, 0, 1)]));
+    const session = { agent: 'codex', cwd: join(s.dir, recorded, 'gone', 'tree'), at: new Date(at - 1000).toISOString() };
+    assert.equal(readUsage(session)?.input, 9, `${written} / ${recorded}`);
+  }
 });
 
 test('prepare: writes AGENTS.md only when absent, records commands, reports a failing test', (t) => {
@@ -284,8 +328,9 @@ test('prepare: writes AGENTS.md only when absent, records commands, reports a fa
   assert.match(s.git(repo, 'show', 'shipyard/prepare:AGENTS.md'), /npm run build[\s\S]*npm test/);
   assert.match(s.cli('prepare', 'app').out, /already in/);
 
+  assert.match(s.cli('prepare', 'app').out, /not merged into main/);
+  // Once merged, the old branch is cleared by the next run.
   s.git(repo, 'merge', '-q', 'shipyard/prepare');
-  s.git(repo, 'branch', '-d', 'shipyard/prepare');
   const again = s.ok('prepare', 'app', '--build', 'true', '--test', 'true');
   assert.match(again, /It stays as it is[\s\S]*test: passed[\s\S]*Missing: nothing/);
   assert.equal(s.git(repo, 'branch', '--list', 'shipyard/*'), '');

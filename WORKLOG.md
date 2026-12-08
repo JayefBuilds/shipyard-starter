@@ -10,6 +10,13 @@
 - Run `scripts/first-run.sh --backend hc` in a container.
 - Choose a licence before publishing.
 
+## Round 2: review corrections
+
+- `patrol.json` without a list of keys, and `prices.json` that is not an object, no longer crash.
+- A codex rollout file is matched through symlinks, also after the worktree is removed.
+- A handoff replacement forgets its context finding, so a new crossing is notified.
+- `prepare` deletes a merged `shipyard/prepare` branch and goes on.
+
 ## Round 2: optional parts
 
 - Notify hook with three examples, `patrol`, context size in `status`, context handoff, `meter`.

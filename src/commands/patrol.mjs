@@ -47,7 +47,11 @@ function lookAt(ship, { config, maxAge, wanted, dryRun }) {
   const running = new Set(terminals.list().filter((t) => t.alive).map((t) => t.name));
   const live = ship.terminals.filter((t) => running.has(t));
   const found = [];
-  const add = (kind, terminal, text) => found.push({ ship: ship.ship, kind, terminal, text });
+  const add = (kind, terminal, text) => {
+    const finding = { ship: ship.ship, kind, terminal, text };
+    found.push(finding);
+    return finding;
+  };
 
   const cap = `${ship.ship}-cap`;
   const crew = live.filter((t) => t !== cap);
@@ -72,9 +76,9 @@ function lookAt(ship, { config, maxAge, wanted, dryRun }) {
     const over = tokens !== null && tokens > line;
     if (!over && !asked) continue;
     const size = over ? `context ${short(tokens)} is over its line ${short(line)}` : 'a handoff was asked';
-    add('context', terminal, size);
+    const finding = add('context', terminal, size);
     // Typing into a question of the CLI could answer it, so leave such a terminal alone.
-    if (!dryRun) handOff({ ship, session, terminals, config, busy: Boolean(asks), live });
+    if (!dryRun) finding.replaced = handOff({ ship, session, terminals, config, busy: Boolean(asks), live });
   }
   return found;
 }
@@ -113,7 +117,8 @@ export function patrol(_, values) {
     const file = inState('patrol.json');
     let before = [];
     try {
-      before = JSON.parse(readFileSync(file, 'utf8')).notified;
+      const { notified } = JSON.parse(readFileSync(file, 'utf8'));
+      if (Array.isArray(notified)) before = notified.filter((k) => typeof k === 'string');
     } catch {
       // first patrol, or a broken file: notify again
     }
@@ -137,7 +142,9 @@ export function patrol(_, values) {
       console.log(text);
       if (dryRun) continue;
       // A key is kept only once the message was delivered.
-      if (before.includes(keyOf(f)) || notify('patrol', f.ship, text)) keys.push(keyOf(f));
+      const delivered = before.includes(keyOf(f)) || notify('patrol', f.ship, text);
+      // After a replacement the key goes: the new agent can cross its line, and that is news.
+      if (delivered && !f.replaced) keys.push(keyOf(f));
     }
     if (!dryRun) writeJson(file, { notified: keys });
   } finally {

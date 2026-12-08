@@ -2,7 +2,7 @@
 // Only claude and codex can be read. A missing or broken file is "no reading", never an error.
 import { closeSync, existsSync, openSync, readFileSync, readSync, readdirSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 
 const NONE = 'no context reading';
 const AMBIGUOUS = 'no context reading (no single rollout file fits)';
@@ -17,11 +17,12 @@ const list = (dir) => {
     return [];
   }
 };
+/** The path without symlinks. A removed folder keeps its name under its resolved parent. */
 const real = (path) => {
   try {
     return realpathSync(path);
   } catch {
-    return path;
+    return dirname(path) === path ? path : join(real(dirname(path)), basename(path));
   }
 };
 
@@ -85,7 +86,8 @@ function codexFiles(session) {
           const meta = firstRow(file);
           if (meta?.type !== 'session_meta' || !meta.payload?.cwd) continue;
           const started = Date.parse(meta.payload.timestamp ?? meta.timestamp);
-          if (real(meta.payload.cwd) === cwd && started >= from && started < to) found.push(file);
+          const here = meta.payload.cwd === session.cwd || real(meta.payload.cwd) === cwd;
+          if (here && started >= from && started < to) found.push(file);
         }
       }
     }

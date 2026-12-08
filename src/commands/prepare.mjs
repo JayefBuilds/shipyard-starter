@@ -69,16 +69,25 @@ const present = (path) => {
   }
 };
 
+/** A branch of an earlier run that is merged into the base holds nothing new. */
+function clearMerged({ path, base }) {
+  const merged = git(path, 'merge-base', '--is-ancestor', `refs/heads/${BRANCH}`, `refs/heads/${base}`).code === 0;
+  if (!merged) {
+    refuse(`the branch ${BRANCH} is already in ${path} and is not merged into ${base}. Merge it first.`);
+  }
+  // Never -D: git has the last word.
+  const deleted = git(path, 'branch', '-d', BRANCH);
+  if (deleted.code !== 0) refuse(`could not delete the merged branch ${BRANCH}: ${deleted.stderr.trim()}`);
+}
+
 export async function prepare([island], values) {
   const islands = loadIslands();
   const entry = islands[island] ?? refuse(`There is no island "${island}". See: shipyard islands`);
   ensureState();
   const config = loadConfig();
   const worktree = join(worktreeRoot(config), `${island}-prepare`);
-  if (branchExists(entry.path, BRANCH)) {
-    refuse(`the branch ${BRANCH} is already in ${entry.path}. Merge it, then: git -C ${entry.path} branch -d ${BRANCH}`);
-  }
   if (existsSync(worktree)) refuse(`${worktree} already exists. Remove it with: git -C ${entry.path} worktree remove ${worktree}`);
+  if (branchExists(entry.path, BRANCH)) clearMerged(entry);
   mkdirSync(worktreeRoot(config), { recursive: true });
   gitOut(entry.path, 'worktree', 'add', '-b', BRANCH, worktree, `refs/heads/${entry.base}`);
   const start = gitOut(worktree, 'rev-parse', 'HEAD');
