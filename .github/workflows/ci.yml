@@ -1,0 +1,31 @@
+name: ci
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: sudo apt-get update && sudo apt-get install -y tmux
+      - name: Test and scan
+        env:
+          SCAN_TERMS: ${{ secrets.SCAN_TERMS }}
+        run: |
+          if [ -n "$SCAN_TERMS" ]; then
+            printf '%s\n' "$SCAN_TERMS" > "$RUNNER_TEMP/terms.txt"
+            export SHIPYARD_SCAN_TERMS="$RUNNER_TEMP/terms.txt"
+          fi
+          npm test
+  first-run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker run --rm -v "$PWD":/src:ro node:22-bookworm bash /src/scripts/first-run.sh
