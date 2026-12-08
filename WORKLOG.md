@@ -2,10 +2,21 @@
 
 ## Next Up / Open To-Dos
 
+- One real first run from a fresh clone with a real captain and one crew member, to a docked ship.
+- Check with real CLIs: the claude session id and transcript reading, the codex rollout fit, and that
+  `send` submits the handoff message.
+- Try the context handoff on the `hc` backend.
 - Run CI once on a hosted runner: the Linux `first-run` job has not run yet.
 - Run `scripts/first-run.sh --backend hc` in a container.
-- Try one real captain with each of `claude`, `codex` and `gemini`.
 - Choose a licence before publishing.
+
+## Round 2: optional parts
+
+- Notify hook with three examples, `patrol`, context size in `status`, context handoff, `meter`.
+- `add --prepare` and `prepare`; `launch --spec`, with its test run by `dock`.
+- Starting a terminal is now one function (`src/start.mjs`).
+- The spec lane of the full system was not ported: it is a second runtime.
+- Checked on macOS with fake transcripts and test agents. No real model ran.
 
 ## Review correction
 
