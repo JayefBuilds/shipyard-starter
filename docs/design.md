@@ -58,6 +58,12 @@ Decision rows: `{ type: "open", id, ship, island, class, question, recommendatio
 `config.backend` is `auto` (hc if on PATH, else tmux), `hc` or `tmux`.
 A ship keeps the backend that it was launched with.
 
+## The command that agents use
+
+Each agent gets `$SHIPYARD_HOME/bin` first on `PATH`, but its shell may read your profile again and
+find another `shipyard`. So the first message names the link by its absolute path, and
+`SHIPYARD_BIN` holds it.
+
 ## Seats
 
 A reviewer skips providers that built on the ship. Builders are `builder` crew.

@@ -16,6 +16,8 @@
 - A codex rollout file is matched through symlinks, also after the worktree is removed.
 - A handoff replacement forgets its context finding, so a new crossing is notified.
 - `prepare` deletes a merged `shipyard/prepare` branch and goes on.
+- First messages name the command by absolute path, also in `SHIPYARD_BIN`. In a real run a
+  captain's shell found another program named `shipyard` first.
 
 ## Round 2: optional parts
 

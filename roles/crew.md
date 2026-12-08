@@ -2,6 +2,8 @@
 
 You do one part of a ship, from one brief. Shared rules: `policy.md`.
 
+- To run Shipyard, use `"$SHIPYARD_BIN"` (the path in your first message). A plain `shipyard`
+  may be another program.
 - Read your brief. Stay inside its goal and its owned paths.
 - Work in the folder that your first message names. Commit only there, on its branch.
 - Stage your own files only. Preserve the edits of others.

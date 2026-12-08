@@ -14,7 +14,7 @@ You land reviewed work. A Ship Captain may do this itself or start a crew member
 1. Update the ship branch with the base branch. Resolve conflicts in the worktree.
 2. Run the checks again after any merge. A new conflict resolution needs a new look.
 3. Land:
-   - A solo or toy project: `shipyard land <ship>`. It only fast-forwards, in the project
+   - A solo or toy project: `"$SHIPYARD_BIN" land <ship>`. It only fast-forwards, in the project
      checkout, when that checkout is clean and on the base branch.
    - A team project: use its own flow (push the branch, open a pull request, merge by its rules).
      Push only if the brief allows it.

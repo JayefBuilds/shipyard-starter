@@ -361,6 +361,42 @@ test('the captain is told the recorded test command', { skip }, async (t) => {
   assert.match(readFileSync(s.state('message.txt'), 'utf8'), /test command of this project is: false/);
 });
 
+test('captain, crew and replacement are told the absolute path of the command', { skip }, async (t) => {
+  const s = setup(t, { contextLine: { claude: 10 } });
+  const seats = JSON.parse(readFileSync(s.state('seats.json'), 'utf8'));
+  // Keeps its first message and SHIPYARD_BIN, then waits.
+  const keep = 'for last; do :; done; printf "%s\\n%s" "$SHIPYARD_BIN" "$last" >"$SHIPYARD_HOME/$SHIPYARD_TERMINAL.txt"; while read -r line; do :; done';
+  seats.agents.claude = { ...seats.agents.claude, command: ['sh', '-c', keep, '--'] };
+  writeFileSync(s.state('seats.json'), JSON.stringify(seats));
+  const bin = s.state('bin', 'shipyard');
+  const told = async (terminal) => {
+    await pause(500);
+    const [env, message] = readFileSync(s.state(`${terminal}.txt`), 'utf8').split('\n');
+    assert.equal(env, bin);
+    assert.ok(message.includes(`use this path: ${bin} `), message);
+    assert.match(message, /a plain shipyard may be another program/);
+    assert.doesNotMatch(message, /"shipyard (crew|wait|sitrep|land|dock)/);
+    return message;
+  };
+
+  s.launch('claude');
+  const captain = await told('app-1-cap');
+  for (const command of ['crew', 'wait', 'sitrep template', 'sitrep check', 'land', 'dock --auto']) {
+    assert.ok(captain.includes(`"${bin} ${command} `), command);
+  }
+  s.ok('crew', 'app-1', 'b', '--brief', s.brief, '--agent', 'claude');
+  await told('app-1-crew-b');
+
+  s.transcript(s.row('launch').sessionId, [answer('m1', usage(500, 0, 0, 1))]);
+  s.ok('patrol');
+  writeFileSync(s.row('handoff-asked').file,
+    ['Goal', 'Done', 'Left to do', 'Files touched', 'Branch and last commit', 'Checks run', 'Next step']
+      .map((h) => `## ${h}\ntext\n`).join(''));
+  writeFileSync(s.state('app-1-cap.txt'), '');
+  assert.match(s.ok('patrol'), /was replaced/);
+  assert.match(await told('app-1-cap'), /You are the new app-1-cap[\s\S]*handoff file/);
+});
+
 test('a spec ship: dock runs the test of the spec and refuses when it fails', { skip }, (t) => {
   const s = setup(t);
   const bad = s.file('bad.md', '# Spec\n\n## Test\n\nrun it\n');

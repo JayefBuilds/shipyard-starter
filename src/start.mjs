@@ -6,6 +6,14 @@ import { agentArgv } from './seats.mjs';
 import { ensureShim, record, sitrepPath, stateDir } from './state.mjs';
 import { REPO, refuse, run } from './util.mjs';
 
+/** The absolute path of the shim, and the same quoted for a shell where needed. */
+const shim = () => join(ensureShim(), 'shipyard');
+const quoted = (path) => (/^[\w@%+=:,./-]+$/.test(path) ? path : `'${path.replaceAll("'", "'\\''")}'`);
+
+// A shell that reads the user's profile again can put another program first on PATH.
+const usePath = () =>
+  `For every shipyard command use this path: ${quoted(shim())} (also in SHIPYARD_BIN). Use it wherever your rules say "shipyard"; a plain shipyard may be another program.`;
+
 /** The optional budget hook: a non-zero exit refuses the start. */
 export function budget(config, { act, seat, agent, ship }) {
   if (!config.budgetCommand) return;
@@ -22,6 +30,7 @@ function agentEnv({ ship, terminal, sitrep }) {
   const path = [ensureShim(), ...(process.env.PATH ?? '').split(delimiter)];
   if (!path.includes(dirname(process.execPath))) path.push(dirname(process.execPath));
   return {
+    SHIPYARD_BIN: shim(),
     SHIPYARD_SHIP: ship.ship,
     SHIPYARD_ISLAND: ship.island,
     SHIPYARD_HOME: stateDir(),
@@ -38,8 +47,10 @@ function agentEnv({ ship, terminal, sitrep }) {
 
 export function captainMessage(ship, { brief, officer, first }) {
   const name = ship.ship;
+  const bin = quoted(shim());
   return [
     first,
+    usePath(),
     `First read ${join(REPO, 'roles', 'ship-captain.md')}.`,
     officer ? `Then read your officer rulebook ${join(REPO, 'roles', 'officers', `${officer}.md`)}.` : '',
     `Then read your brief ${brief} and carry it out.`,
@@ -49,15 +60,16 @@ export function captainMessage(ship, { brief, officer, first }) {
       ? `This is a spec ship: build it alone, without crew. Then run this test and quote its output in Evidence: ${ship.specTest} . Dock runs it again and refuses if it fails.`
       : '',
     `Write your SitRep to ${sitrepPath(name)}.`,
-    `Commands: "shipyard crew ${name} <id> --brief <file> --seat <seat>", "shipyard wait ${name}",`,
-    `"shipyard sitrep template --ship ${name}", "shipyard sitrep check --ship ${name}",`,
-    `"shipyard land ${name}", and as your last step "shipyard dock --auto ${name}".`,
+    `Commands: "${bin} crew ${name} <id> --brief <file> --seat <seat>", "${bin} wait ${name}",`,
+    `"${bin} sitrep template --ship ${name}", "${bin} sitrep check --ship ${name}",`,
+    `"${bin} land ${name}", and as your last step "${bin} dock --auto ${name}".`,
   ].filter(Boolean).join(' ');
 }
 
 export function crewMessage({ first, seat, brief, cwd, sitrep, then }) {
   return [
     first,
+    usePath(),
     `First read ${join(REPO, 'roles', 'crew.md')}.`,
     seat === 'integrator' ? `Then read ${join(REPO, 'roles', 'integrator.md')}.` : '',
     `Then read your brief ${brief} and carry it out in ${cwd}.`,
