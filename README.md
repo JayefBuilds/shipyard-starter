@@ -79,8 +79,8 @@ shipyard read <ship>-cap --lines 100
 
 ## Optional parts
 
-Each part is off until you use it. None installs a service. None makes a network call unless your
-own notify command does. Settings go in `~/.shipyard/config.json`.
+Each part is off until you use it. None installs a service. Shipyard itself makes no network call;
+your own commands (notify, build, test) and the agents can. Settings go in `~/.shipyard/config.json`.
 
 ### Notify
 
