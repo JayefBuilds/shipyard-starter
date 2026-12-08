@@ -225,4 +225,4 @@ curl -fsSL https://releases.herdr.dev/core/install.sh | sh
 
 ## Licence
 
-Licence: not chosen yet.
+Licence: MIT. See [LICENSE](LICENSE).

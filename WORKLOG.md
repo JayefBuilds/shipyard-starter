@@ -8,7 +8,11 @@
 - Try the context handoff on the `hc` backend.
 - Run CI once on a hosted runner: the Linux `first-run` job has not run yet.
 - Run `scripts/first-run.sh --backend hc` in a container.
-- Choose a licence before publishing.
+
+## Licence
+
+- MIT licence added: `LICENSE` (2026, "The shipyard-starter authors"), README Licence line, `license` in `package.json`.
+- The repo stays private. Publishing is a separate decision.
 
 ## Round 2: review corrections
 

@@ -2,6 +2,7 @@
   "name": "shipyard-starter",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "bin": {
     "shipyard": "bin/shipyard.mjs"
