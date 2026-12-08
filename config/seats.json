@@ -1,0 +1,55 @@
+{
+  "agents": {
+    "claude": {
+      "provider": "anthropic",
+      "command": ["claude"],
+      "leanArgs": ["--disallowedTools", "AskUserQuestion"],
+      "modelFlag": "--model",
+      "autonomousArgs": ["--dangerously-skip-permissions"]
+    },
+    "codex": {
+      "provider": "openai",
+      "command": ["codex"],
+      "modelFlag": "-m",
+      "autonomousArgs": ["--dangerously-bypass-approvals-and-sandbox"]
+    },
+    "gemini": {
+      "provider": "google",
+      "command": ["gemini"],
+      "modelFlag": "-m",
+      "autonomousArgs": ["--yolo"],
+      "messageArgs": ["-i"]
+    },
+    "toy": {
+      "provider": "toy",
+      "command": ["node", "{repo}/examples/toy-agent.mjs"]
+    }
+  },
+  "seats": {
+    "captain": [
+      { "agent": "claude", "model": "opus" },
+      { "agent": "gemini", "model": "pro" },
+      { "agent": "codex" }
+    ],
+    "builder": [
+      { "agent": "claude", "model": "sonnet" },
+      { "agent": "codex" },
+      { "agent": "gemini", "model": "pro" }
+    ],
+    "reviewer": [
+      { "agent": "claude", "model": "opus" },
+      { "agent": "codex" },
+      { "agent": "gemini", "model": "pro" }
+    ],
+    "integrator": [
+      { "agent": "claude", "model": "sonnet" },
+      { "agent": "codex" },
+      { "agent": "gemini", "model": "pro" }
+    ],
+    "scout": [
+      { "agent": "claude", "model": "haiku" },
+      { "agent": "gemini", "model": "flash" },
+      { "agent": "codex" }
+    ]
+  }
+}

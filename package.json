@@ -1,0 +1,16 @@
+{
+  "name": "shipyard-starter",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "shipyard": "bin/shipyard.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test \"test/*.test.mjs\" && node scripts/scan.mjs --tree --history",
+    "hooks": "git config core.hooksPath hooks"
+  }
+}
