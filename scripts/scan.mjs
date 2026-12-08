@@ -67,7 +67,7 @@ function report(found, where, line, path, terms) {
 }
 
 function git(dir, ...args) {
-  const r = // Your git settings must not change what the scan sees.
+  // Your git settings must not change what the scan sees.
   const fixed = ['core.quotepath=off', 'log.showRoot=true', 'diff.noprefix=false', 'diff.mnemonicPrefix=false'];
   const config = fixed.flatMap((setting) => ['-c', setting]);
   const r = spawnSync('git', ['-C', dir, ...config, ...args], {
