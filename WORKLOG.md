@@ -9,6 +9,17 @@
 - Run CI once on a hosted runner: the Linux `first-run` job has not run yet.
 - Run `scripts/first-run.sh --backend hc` in a container.
 
+## Flaky test fix
+
+- Flaky test: `notify: nothing without a command; a failure or a slow command does not block`.
+  A command that ended before Node wrote its input gave EPIPE, and the warning then named EPIPE
+  and not the exit code. `src/notify.mjs` now lets the exit status decide. A new test with a
+  message larger than a pipe holds makes the case happen every time.
+- The tests of the optional parts no longer pause 500 ms for an agent in tmux. They wait until
+  the screen or the file shows the result. An agent that starts 1.5 s late failed 3 tests before.
+- Checked on macOS: 3 of 24 loaded runs failed before; 60 of 60 passed after (two suites at once,
+  30 busy processes).
+
 ## Licence holder and brand allowlist
 
 - `LICENSE` holder is now JayefBuilds, the public brand. README links the YouTube channel.

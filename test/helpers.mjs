@@ -11,6 +11,17 @@ export const CLI = join(ROOT, 'bin', 'shipyard.mjs');
 export const NOREPLY = '1+tester@users.noreply.github.com';
 export const hasTmux = spawnSync('tmux', ['-V']).status === 0;
 
+/** Reads until `ready(value)` holds, and returns that value. For work that another process does. */
+export async function waitFor(read, ready, seconds = 30) {
+  const end = Date.now() + seconds * 1000;
+  for (;;) {
+    const value = read();
+    if (ready(value)) return value;
+    assert.ok(Date.now() < end, `not ready after ${seconds} s; last value:\n${value}`);
+    await new Promise((done) => setTimeout(done, 100));
+  }
+}
+
 export function sandbox(t, { config } = {}) {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), 'shipyard-test-')));
   const home = join(dir, 'home');

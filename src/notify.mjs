@@ -17,9 +17,10 @@ export function notify(event, ship, message, { command, timeout = 10_000 } = {})
       killSignal: 'SIGKILL',
       env: { ...process.env, SHIPYARD_EVENT: event, SHIPYARD_SHIP: ship, SHIPYARD_MESSAGE: message },
     });
-    // EPIPE: the command ended without reading its input. That is allowed.
-    if (r.status === 0 && (!r.error || r.error.code === 'EPIPE')) return true;
-    why = r.error?.code === 'ETIMEDOUT' ? 'it took too long' : (r.error?.message ?? `exit ${r.status ?? r.signal}`);
+    // EPIPE: the command ended without reading its input. That is allowed, so its exit decides.
+    const error = r.error?.code === 'EPIPE' ? undefined : r.error;
+    if (r.status === 0 && !error) return true;
+    why = error?.code === 'ETIMEDOUT' ? 'it took too long' : (error?.message ?? `exit ${r.status ?? r.signal}`);
   } catch (error) {
     why = error.message;
   }

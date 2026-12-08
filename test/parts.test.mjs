@@ -6,10 +6,9 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { readUsage } from '../src/context.mjs';
 import { notify } from '../src/notify.mjs';
-import { ROOT, hasTmux, report, sandbox } from './helpers.mjs';
+import { ROOT, hasTmux, report, sandbox, waitFor } from './helpers.mjs';
 
 const skip = hasTmux ? false : 'tmux is not installed';
-const pause = (ms) => new Promise((done) => setTimeout(done, ms));
 const jsonl = (rows) => rows.map((r) => (typeof r === 'string' ? r : JSON.stringify(r))).join('\n') + '\n';
 
 /** A sandbox with one project, a notify command that logs, and fake transcript folders. */
@@ -42,7 +41,12 @@ function setup(t, config = {}) {
     const meta = { type: 'session_meta', payload: { cwd, timestamp: at.toISOString() } };
     writeFileSync(join(dir, `rollout-${name}.jsonl`), jsonl([meta, ...rows]));
   };
-  return { ...s, project, brief, state, notes, launch, row, transcript, rollout };
+  // Joined, because tmux wraps long lines.
+  const screen = (terminal, ready) =>
+    waitFor(() => s.ok('read', terminal, '--lines', '200').replaceAll('\n', ''), ready);
+  const written = (name) =>
+    waitFor(() => (existsSync(state(name)) ? readFileSync(state(name), 'utf8') : ''), Boolean);
+  return { ...s, project, brief, state, notes, launch, row, transcript, rollout, screen, written };
 }
 
 const answer = (id, usage) => ({ type: 'assistant', message: { id, usage } });
@@ -78,6 +82,16 @@ test('notify: nothing without a command; a failure or a slow command does not bl
   assert.equal(readFileSync(out, 'utf8'), 'two\nlines\n');
 });
 
+test('notify: a command that ends before it reads its input is judged by its exit', (t) => {
+  const warnings = [];
+  t.mock.method(process.stderr, 'write', (text) => warnings.push(text));
+  // More than a pipe holds, so the write always breaks. A short message breaks it only sometimes.
+  const long = 'x'.repeat(100_000);
+  assert.equal(notify('dock', 'a-1', long, { command: 'true' }), true);
+  assert.equal(notify('dock', 'a-1', long, { command: 'exit 3' }), false);
+  assert.deepEqual(warnings, ['warning: the notify command failed (exit 3).\n']);
+});
+
 test('notify at dock and on a decision, also for a blocked ship', { skip }, (t) => {
   const s = setup(t);
   s.launch('idle');
@@ -107,7 +121,7 @@ test('patrol: each finding, said once, and again after it was gone', { skip }, a
   assert.match(s.ok('patrol'), /nothing found/);
 
   s.ok('send', 'app-1-cap', 'Do you want to continue? (y/n)');
-  await pause(500);
+  await s.screen('app-1-cap', (text) => text.includes('got:Do you want'));
   const sitrep = s.state('ships', 'app-1', 'sitrep.md');
   writeFileSync(sitrep, report());
   const dry = s.ok('patrol', '--max-age', '0', '--dry-run');
@@ -136,7 +150,7 @@ test('patrol: the prompt patterns can be replaced, and a failed notify is tried 
   const s = setup(t, { notifyCommand: 'exit 1', patrol: { promptPatterns: ['ready\\?', '('] } });
   s.launch('echo');
   s.ok('send', 'app-1-cap', 'Ready?');
-  await pause(500);
+  await s.screen('app-1-cap', (text) => text.includes('got:Ready?'));
   const out = s.ok('patrol');
   assert.match(out, /waits-on-person/);
   assert.match(out, /bad pattern/);
@@ -192,8 +206,7 @@ test('handoff: ask once, then replace under the same name', { skip }, async (t) 
   assert.match(s.ok('patrol'), /Asked app-1-cap for a handoff file/);
   const { file } = s.row('handoff-asked');
   assert.equal(file, s.state('ships', 'app-1', 'handoff', 'app-1-cap-1.md'));
-  await pause(500);
-  assert.match(s.ok('read', 'app-1-cap', '--lines', '200').replaceAll('\n', ''), /got:Your context is nearly full/);
+  await s.screen('app-1-cap', (text) => text.includes('got:Your context is nearly full'));
   assert.doesNotMatch(s.ok('patrol'), /Asked|replaced/);
 
   writeFileSync(file, '## Goal\nx\n'); // half written
@@ -224,11 +237,11 @@ test('handoff: never type into a question, and the budget command can stop a rep
   s.launch('codex');
   s.rollout('one', s.state('worktrees', 'app-1'), [counts(50, 50, 0, 1)]);
   s.ok('send', 'app-1-cap', 'Proceed? [y/N]');
-  await pause(500);
+  await s.screen('app-1-cap', (text) => text.includes('got:Proceed?'));
   s.ok('patrol');
   assert.equal(s.row('handoff-asked'), undefined);
   for (let i = 0; i < 16; i += 1) s.ok('send', 'app-1-cap', 'next');
-  await pause(500);
+  await s.screen('app-1-cap', (text) => text.split('got:next').length > 16);
   s.ok('patrol');
   const { file } = s.row('handoff-asked');
   writeFileSync(file, ['Goal', 'Done', 'Left to do', 'Files touched', 'Branch and last commit', 'Checks run', 'Next step']
@@ -354,24 +367,22 @@ test('the captain is told the recorded test command', { skip }, async (t) => {
   const s = setup(t);
   assert.equal(s.cli('prepare', 'app', '--test', 'false').code, 1);
   const seats = JSON.parse(readFileSync(s.state('seats.json'), 'utf8'));
-  seats.agents.echo.command = ['sh', '-c', 'printf "%s" "$1" >"$SHIPYARD_HOME/message.txt"; sleep 30', '--'];
+  seats.agents.echo.command = ['sh', '-c', 'f="$SHIPYARD_HOME/message.txt"; printf "%s" "$1" >"$f.part"; mv "$f.part" "$f"; sleep 30', '--'];
   writeFileSync(s.state('seats.json'), JSON.stringify(seats));
   s.launch('echo');
-  await pause(500);
-  assert.match(readFileSync(s.state('message.txt'), 'utf8'), /test command of this project is: false/);
+  assert.match(await s.written('message.txt'), /test command of this project is: false/);
 });
 
 test('captain, crew and replacement are told the absolute path of the command', { skip }, async (t) => {
   const s = setup(t, { contextLine: { claude: 10 } });
   const seats = JSON.parse(readFileSync(s.state('seats.json'), 'utf8'));
   // Keeps its first message and SHIPYARD_BIN, then waits.
-  const keep = 'for last; do :; done; printf "%s\\n%s" "$SHIPYARD_BIN" "$last" >"$SHIPYARD_HOME/$SHIPYARD_TERMINAL.txt"; while read -r line; do :; done';
+  const keep = 'for last; do :; done; f="$SHIPYARD_HOME/$SHIPYARD_TERMINAL.txt"; printf "%s\\n%s" "$SHIPYARD_BIN" "$last" >"$f.part"; mv "$f.part" "$f"; while read -r line; do :; done';
   seats.agents.claude = { ...seats.agents.claude, command: ['sh', '-c', keep, '--'] };
   writeFileSync(s.state('seats.json'), JSON.stringify(seats));
   const bin = s.state('bin', 'shipyard');
   const told = async (terminal) => {
-    await pause(500);
-    const [env, message] = readFileSync(s.state(`${terminal}.txt`), 'utf8').split('\n');
+    const [env, message] = (await s.written(`${terminal}.txt`)).split('\n');
     assert.equal(env, bin);
     assert.ok(message.includes(`use this path: ${bin} `), message);
     assert.match(message, /a plain shipyard may be another program/);
